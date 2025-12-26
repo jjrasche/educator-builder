@@ -196,11 +196,16 @@ async function runPersona(personaId, runNumber) {
         body: JSON.stringify({ messages, sessionId, source: 'synthetic' })
       });
 
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`API returned ${response.status}: ${text}`);
+      }
+
       const text = await response.text();
       const { aiResponse, metadata } = parseSSEResponse(text);
 
       if (!aiResponse) {
-        throw new Error('Empty response from chat API');
+        throw new Error(`Empty response from chat API (status ${response.status}, body: ${text.substring(0, 200)})`);
       }
 
       messages.push({ role: 'assistant', content: aiResponse });

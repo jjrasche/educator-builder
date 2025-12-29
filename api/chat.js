@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { messages, sessionId, email, voiceSignals, source } = req.body;
+  const { messages, sessionId, email, voiceSignals, source, emotionalState } = req.body;
 
   if (!messages || !Array.isArray(messages)) {
     return res.status(400).json({ error: 'Invalid messages format' });
@@ -128,7 +128,7 @@ export default async function handler(req, res) {
 
     // 9. Store conversation to database (must await in serverless)
     try {
-      await storeConversation(req, sessionId, email, messages, response, evaluation, voiceSignals, session.cohort);
+      await storeConversation(req, sessionId, email, messages, response, evaluation, voiceSignals, session.cohort, source, emotionalState);
     } catch (err) {
       console.error('DB storage error:', err.message);
       // Don't break the response - storage failure shouldn't stop the chat
@@ -494,7 +494,7 @@ function parseEvaluationResponse(responseText, rubric) {
 
 // ========== DATABASE STORAGE FUNCTIONS ==========
 
-async function storeConversation(req, sessionId, email, messages, aiMessage, evaluation, voiceSignals = null, cohort = null) {
+async function storeConversation(req, sessionId, email, messages, aiMessage, evaluation, voiceSignals = null, cohort = null, source = 'real', emotionalState = null) {
   // In mock mode, use in-memory store
   if (isMockMode(req)) {
     const lastUserMessage = messages.filter(m => m.role === 'user').pop()?.content || '';
@@ -506,7 +506,8 @@ async function storeConversation(req, sessionId, email, messages, aiMessage, eva
       dialogueAct: evaluation.dialogueAct,
       fitScore: evaluation.fitScore,
       cohort,
-      voiceSignals
+      voiceSignals,
+      emotionalState
     });
     testStore.set(sessionId, existing);
     console.log(`[MOCK DB] Stored turn ${existing.length} for session ${sessionId} (cohort: ${cohort})`);
@@ -533,9 +534,9 @@ async function storeConversation(req, sessionId, email, messages, aiMessage, eva
       voiceSignals  // Raw voice signals from Whisper
     };
 
-    // Store to Postgres with cohort metadata and source
-    const result = await storeTurn(sessionId, email, turnData, cohort, source || 'real');
-    console.log(`[DB] Stored turn ${result.turnNumber} for session ${sessionId} (cohort: ${cohort}, source: ${source || 'real'}), fitScore: ${evaluation.fitScore}`);
+    // Store to Postgres with cohort metadata, source, and emotional state
+    const result = await storeTurn(sessionId, email, turnData, cohort, source, emotionalState);
+    console.log(`[DB] Stored turn ${result.turnNumber} for session ${sessionId} (cohort: ${cohort}, source: ${source}), fitScore: ${evaluation.fitScore}`);
   } catch (error) {
     // Log but don't break chat - storage failure shouldn't stop conversation
     console.error('[DB] Storage failed:', error.message);

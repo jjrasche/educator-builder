@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "taskkill /F /IM node.exe 2>/dev/null || true && timeout /t 2 && vercel dev > vercel-dev.log 2>&1",
+    "dev": "vercel dev",
     "test": "node --test testing/tests/persona-engine.test.mjs",
     "test:e2e": "node test/run.mjs",
     "test:e2e:manual": "MOCK_MODE=true node test/e2e.test.mjs",

@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vercel dev",
     "test": "node --test testing/tests/persona-engine.test.mjs",
     "test:e2e": "node test/run.mjs",
     "test:e2e:manual": "MOCK_MODE=true node test/e2e.test.mjs",

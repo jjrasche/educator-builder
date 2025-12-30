@@ -9,7 +9,7 @@
 </head>
 <body class="bg-slate-950 text-white flex flex-col h-screen">
     <!-- Header + Search/Filter Section -->
-    <div class="bg-slate-900 border-b border-slate-700 flex-shrink-0">
+    <div id="header" class="bg-slate-900 border-b border-slate-700 flex-shrink-0">
         <div class="max-w-7xl mx-auto px-6 py-4">
             <h1 class="text-3xl font-bold mb-1">Persona Conversations</h1>
             <p class="text-slate-400 text-sm mb-4">Analyze conversation flows with AI vibe and persona emotional state</p>
@@ -37,15 +37,15 @@
 
     <!-- Main Container -->
     <div class="flex flex-1 overflow-hidden">
-        <!-- Conversation List (side panel) -->
-        <div id="list-panel" class="w-96 bg-slate-900 border-r border-slate-700 overflow-y-auto flex-shrink-0">
-            <div id="conversation-list" class="space-y-2 p-4">
+        <!-- List View (shown initially) -->
+        <div id="list-view" class="w-full flex flex-col bg-slate-950">
+            <div id="conversation-list" class="flex-1 overflow-y-auto p-6">
                 <div class="text-center text-slate-400 py-8">Loading conversations...</div>
             </div>
         </div>
 
         <!-- Detail View (3-column layout: graph + user + AI) -->
-        <div id="detail-panel" class="hidden flex-1 flex flex-col bg-slate-950 overflow-hidden">
+        <div id="detail-view" class="hidden w-full flex flex-col bg-slate-950 overflow-hidden">
             <!-- 3-Column Layout -->
             <div class="flex-1 flex overflow-hidden">
                 <!-- Graph Column (60%) -->
@@ -79,7 +79,7 @@
             </div>
 
             <!-- Navigation Footer -->
-            <div class="border-t border-slate-700 bg-slate-900 p-3 flex justify-between items-center">
+            <div class="border-t border-slate-700 bg-slate-900 p-3 flex justify-between items-center flex-shrink-0">
                 <button onclick="previousTurn()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded text-sm font-semibold">← Prev</button>
                 <span id="turn-indicator" class="text-sm font-semibold">Turn 1 of 1</span>
                 <button onclick="nextTurn()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded text-sm font-semibold">Next →</button>
@@ -94,18 +94,52 @@
         let currentTurnIndex = 0;
         let vibeChart = null;
 
+        // Get exit reason badge color
+        function getExitReasonColor(reason) {
+            switch(reason) {
+                case 'satisfied': return 'bg-green-900 text-green-300';
+                case 'frustrated': return 'bg-red-900 text-red-300';
+                case 'disconnected': return 'bg-yellow-900 text-yellow-300';
+                default: return 'bg-slate-800 text-slate-300';
+            }
+        }
+
+        // Get exit reason emoji
+        function getExitReasonEmoji(reason) {
+            switch(reason) {
+                case 'satisfied': return '✓';
+                case 'frustrated': return '✗';
+                case 'disconnected': return '⊗';
+                default: return '○';
+            }
+        }
+
+        // Calculate variance (average absolute change between turns)
+        function calculateVariance(values) {
+            if (!values || values.length < 2) return 0;
+            let changes = [];
+            for (let i = 1; i < values.length; i++) {
+                changes.push(Math.abs(values[i] - values[i-1]));
+            }
+            return (changes.reduce((a, b) => a + b, 0) / changes.length * 100).toFixed(1);
+        }
+
+        // Calculate average of values
+        function calculateAverage(values) {
+            if (!values || values.length === 0) return 0;
+            return (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1);
+        }
+
         // Color helper for delta scoring
         function getDeltaColor(percentChange) {
             if (percentChange === 0) return 'text-slate-400'; // gray for no change
 
             const absChange = Math.abs(percentChange);
             if (percentChange > 0) {
-                // Green gradient: light to bright
                 if (absChange >= 30) return 'text-green-300';
                 if (absChange >= 15) return 'text-green-400';
                 return 'text-green-500';
             } else {
-                // Red gradient: light to bright
                 if (absChange >= 30) return 'text-red-300';
                 if (absChange >= 15) return 'text-red-400';
                 return 'text-red-500';
@@ -124,7 +158,7 @@
             loadAllConversations();
             document.getElementById('search').addEventListener('input', debounce(applyFilters, 300));
             document.getElementById('source-filter').addEventListener('change', applyFilters);
-            document.addEventListener('keydown', handleArrowKeys);
+            document.addEventListener('keydown', handleGlobalKeys);
         });
 
         // Load all conversations once
@@ -157,7 +191,7 @@
             renderConversationList();
         }
 
-        // Render conversation list
+        // Render conversation list with cards
         function renderConversationList() {
             const container = document.getElementById('conversation-list');
 
@@ -166,16 +200,57 @@
                 return;
             }
 
-            container.innerHTML = filteredConversations.map((conv) => `
-                <div onclick="openConversation('${conv.sessionId}')" class="bg-slate-800 border border-slate-700 rounded p-3 hover:border-blue-500 cursor-pointer transition">
-                    <div class="text-xs font-mono text-slate-300 truncate">${conv.sessionId.substring(0, 40)}</div>
-                    <div class="text-xs text-slate-500 mt-1">${conv.cohort} • ${conv.turnCount}t • ${conv.source}</div>
-                    <div class="text-right mt-2">
-                        <span class="text-lg font-bold text-blue-400">${conv.finalFitScore || '-'}</span>
-                        <div class="text-xs text-slate-600">fitScore</div>
+            container.innerHTML = '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">' +
+                filteredConversations.map((conv) => `
+                    <div onclick="openConversation('${conv.sessionId}')" class="bg-slate-800 border border-slate-700 rounded-lg p-4 hover:border-blue-500 cursor-pointer transition flex flex-col">
+                        <!-- Header -->
+                        <div class="mb-3">
+                            <div class="text-xs font-mono text-slate-400 truncate">${conv.sessionId.substring(0, 50)}</div>
+                            <div class="text-xs text-slate-500 mt-1">${conv.cohort}</div>
+                        </div>
+
+                        <!-- Exit Reason Badge -->
+                        <div class="mb-3">
+                            <span class="inline-block px-2 py-1 rounded text-xs font-semibold ${getExitReasonColor(conv.exitReason || 'unknown')}">
+                                ${getExitReasonEmoji(conv.exitReason || 'unknown')} ${(conv.exitReason || 'unknown').charAt(0).toUpperCase() + (conv.exitReason || 'unknown').slice(1)}
+                            </span>
+                        </div>
+
+                        <!-- Stats Grid -->
+                        <div class="grid grid-cols-2 gap-3 text-xs">
+                            <div class="bg-slate-700 rounded p-2">
+                                <div class="text-slate-400">Turns</div>
+                                <div class="text-lg font-bold text-blue-400">${conv.turnCount}</div>
+                            </div>
+                            <div class="bg-slate-700 rounded p-2">
+                                <div class="text-slate-400">Fit Score</div>
+                                <div class="text-lg font-bold text-blue-400">${conv.finalFitScore || '-'}</div>
+                            </div>
+                            <div class="bg-slate-700 rounded p-2">
+                                <div class="text-slate-400">ES Variance</div>
+                                <div class="text-lg font-bold text-orange-400">${conv.emotionalStateVariance || '-'}%</div>
+                            </div>
+                            <div class="bg-slate-700 rounded p-2">
+                                <div class="text-slate-400">FS Variance</div>
+                                <div class="text-lg font-bold text-purple-400">${conv.fitScoreVariance || '-'}%</div>
+                            </div>
+                        </div>
+
+                        <!-- Duration -->
+                        <div class="text-xs text-slate-500 mt-3">
+                            Duration: ${formatDuration(conv.startedAt, conv.endedAt)}
+                        </div>
                     </div>
-                </div>
-            `).join('');
+                `).join('') + '</div>';
+        }
+
+        // Format duration helper
+        function formatDuration(start, end) {
+            const diff = new Date(end) - new Date(start);
+            const minutes = Math.floor(diff / 60000);
+            if (minutes < 60) return `${minutes}m`;
+            const hours = Math.floor(minutes / 60);
+            return `${hours}h ${minutes % 60}m`;
         }
 
         // Open conversation detail
@@ -186,8 +261,10 @@
                 currentDetail = data;
                 currentTurnIndex = 0;
 
-                document.getElementById('list-panel').classList.add('hidden');
-                document.getElementById('detail-panel').classList.remove('hidden');
+                // Hide header and show detail view
+                document.getElementById('header').classList.add('hidden');
+                document.getElementById('list-view').classList.add('hidden');
+                document.getElementById('detail-view').classList.remove('hidden');
 
                 renderGraph();
                 showTurn(0);
@@ -199,8 +276,9 @@
 
         // Close detail and show list
         function closeDetail() {
-            document.getElementById('list-panel').classList.remove('hidden');
-            document.getElementById('detail-panel').classList.add('hidden');
+            document.getElementById('header').classList.remove('hidden');
+            document.getElementById('list-view').classList.remove('hidden');
+            document.getElementById('detail-view').classList.add('hidden');
             if (vibeChart) {
                 vibeChart.destroy();
                 vibeChart = null;
@@ -234,7 +312,7 @@
                             borderWidth: 2,
                             tension: 0.3,
                             fill: false,
-                            pointRadius: 3,
+                            pointRadius: 4,
                             pointBackgroundColor: 'rgb(59, 130, 246)',
                             pointBorderColor: 'rgb(15, 23, 42)',
                             pointBorderWidth: 2
@@ -247,7 +325,7 @@
                             borderWidth: 2,
                             tension: 0.3,
                             fill: false,
-                            pointRadius: 3,
+                            pointRadius: 4,
                             pointBackgroundColor: 'rgb(251, 146, 60)',
                             pointBorderColor: 'rgb(15, 23, 42)',
                             pointBorderWidth: 2
@@ -282,7 +360,6 @@
                         }
                     },
                     onClick: (event, activeElements) => {
-                        // Get the index from the x-axis
                         const canvasPosition = Chart.helpers.getRelativePosition(event.native, vibeChart);
                         const dataX = vibeChart.scales.x.getValueForPixel(canvasPosition.x);
                         const turnIdx = Math.round(dataX);
@@ -296,7 +373,7 @@
             highlightCurrentTurnOnGraph();
         }
 
-        // Highlight current turn with vertical band
+        // Highlight current turn with larger vertical band
         function highlightCurrentTurnOnGraph() {
             if (!vibeChart) return;
 
@@ -309,9 +386,9 @@
             const yEnd = yAxis.getPixelForValue(0);
 
             const ctx = vibeChart.ctx;
-            ctx.globalAlpha = 0.15;
+            ctx.globalAlpha = 0.25;
             ctx.fillStyle = 'rgb(59, 130, 246)'; // blue highlight
-            ctx.fillRect(xPixel - 15, yStart, 30, yEnd - yStart);
+            ctx.fillRect(xPixel - 25, yStart, 50, yEnd - yStart); // larger band
             ctx.globalAlpha = 1.0;
         }
 
@@ -381,7 +458,7 @@
                 `;
             }).join('');
 
-            // Re-highlight graph after re-rendering
+            // Re-highlight graph
             if (vibeChart) {
                 vibeChart.update();
                 highlightCurrentTurnOnGraph();
@@ -396,12 +473,15 @@
             if (currentDetail) showTurn(currentTurnIndex + 1);
         }
 
-        function handleArrowKeys(e) {
-            if (!currentDetail) return;
-            if (e.key === 'ArrowLeft') {
-                previousTurn();
-            } else if (e.key === 'ArrowRight') {
-                nextTurn();
+        function handleGlobalKeys(e) {
+            if (e.key === 'Escape' && currentDetail) {
+                closeDetail();
+            } else if (currentDetail) {
+                if (e.key === 'ArrowLeft') {
+                    previousTurn();
+                } else if (e.key === 'ArrowRight') {
+                    nextTurn();
+                }
             }
         }
 

@@ -8,176 +8,177 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
 <body class="bg-slate-950 text-white">
-    <div class="min-h-screen">
-        <!-- Header -->
-        <div class="bg-slate-900 border-b border-slate-700 p-6">
-            <div class="max-w-7xl mx-auto">
-                <h1 class="text-3xl font-bold mb-2">Persona Conversations</h1>
-                <p class="text-slate-400">Analyze conversation flows with AI vibe and persona emotional state</p>
-            </div>
-        </div>
+    <!-- Header + Search/Filter Section -->
+    <div class="bg-slate-900 border-b border-slate-700">
+        <div class="max-w-7xl mx-auto px-6 py-4">
+            <h1 class="text-3xl font-bold mb-1">Persona Conversations</h1>
+            <p class="text-slate-400 text-sm mb-4">Analyze conversation flows with AI vibe and persona emotional state</p>
 
-        <!-- Main Content -->
-        <div class="max-w-7xl mx-auto p-6">
             <!-- Search and Filter -->
-            <div class="bg-slate-900 border border-slate-700 rounded-lg p-6 mb-6">
-                <div class="grid grid-cols-3 gap-4">
-                    <div class="col-span-2">
-                        <label class="block text-sm font-semibold text-slate-300 mb-2">Search</label>
-                        <input
-                            type="text"
-                            id="search"
-                            placeholder="Search by session ID or cohort..."
-                            class="w-full bg-slate-800 border border-slate-700 rounded px-4 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                        >
-                    </div>
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-300 mb-2">Source</label>
-                        <select id="source-filter" class="w-full bg-slate-800 border border-slate-700 rounded px-4 py-2 text-white focus:outline-none focus:border-blue-500">
-                            <option value="all">All Sources</option>
-                            <option value="synthetic">Synthetic Only</option>
-                            <option value="real">Real Only</option>
-                        </select>
-                    </div>
+            <div class="grid grid-cols-3 gap-4">
+                <div class="col-span-2">
+                    <input
+                        type="text"
+                        id="search"
+                        placeholder="Search by session ID or cohort..."
+                        class="w-full bg-slate-800 border border-slate-700 rounded px-4 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    >
                 </div>
-            </div>
-
-            <!-- Conversation List -->
-            <div id="conversation-list" class="space-y-3">
-                <div class="bg-slate-900 border border-slate-700 rounded px-6 py-12 text-center text-slate-400">
-                    Loading conversations...
+                <div>
+                    <select id="source-filter" class="w-full bg-slate-800 border border-slate-700 rounded px-4 py-2 text-white focus:outline-none focus:border-blue-500">
+                        <option value="all">All Sources</option>
+                        <option value="synthetic">Synthetic Only</option>
+                        <option value="real">Real Only</option>
+                    </select>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Conversation Detail Modal -->
-    <div id="conversation-detail" class="hidden fixed inset-0 bg-black/80 z-50 overflow-y-auto">
-        <div class="min-h-screen py-6 px-4">
-            <div class="max-w-6xl mx-auto bg-slate-900 rounded-lg border border-slate-700 overflow-hidden">
-                <!-- Modal Header -->
-                <div class="bg-slate-800 border-b border-slate-700 p-4 flex justify-between items-center sticky top-0 z-10">
-                    <div>
-                        <h2 id="detail-session-id" class="text-xl font-bold">Conversation</h2>
-                        <p id="detail-metadata" class="text-sm text-slate-400"></p>
-                    </div>
-                    <button onclick="closeDetail()" class="text-slate-400 hover:text-white text-2xl">✕</button>
-                </div>
+    <!-- Main Container -->
+    <div class="flex h-screen overflow-hidden" style="margin-top: -100vh;">
+        <!-- Conversation List (side panel) -->
+        <div id="list-panel" class="w-96 bg-slate-900 border-r border-slate-700 overflow-y-auto">
+            <div id="conversation-list" class="space-y-2 p-4">
+                <div class="text-center text-slate-400 py-8">Loading conversations...</div>
+            </div>
+        </div>
 
-                <!-- Graph View -->
-                <div class="p-6 bg-slate-900 border-b border-slate-700">
-                    <h3 class="text-lg font-semibold mb-4">Conversation Flow: AI Fit Score vs Persona Vibe</h3>
+        <!-- Detail View (3-column layout: graph + user + AI) -->
+        <div id="detail-panel" class="hidden flex-1 flex flex-col bg-slate-950">
+            <!-- 3-Column Layout -->
+            <div class="flex-1 flex overflow-hidden">
+                <!-- Graph Column (60%) -->
+                <div class="w-3/5 border-r border-slate-700 p-4 flex flex-col">
                     <canvas id="vibe-chart"></canvas>
-                    <p class="text-xs text-slate-400 mt-2">Click on a turn in the graph to jump to it</p>
                 </div>
 
-                <!-- Turn Navigator -->
-                <div class="bg-slate-800 border-b border-slate-700 p-4 flex justify-between items-center">
-                    <button onclick="previousTurn()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">← Previous</button>
-                    <span id="turn-indicator" class="text-sm font-semibold">Turn 1 of 1</span>
-                    <button onclick="nextTurn()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">Next →</button>
-                </div>
-
-                <!-- Turn Detail -->
-                <div id="turn-detail" class="p-6 grid grid-cols-2 gap-6">
-                    <!-- Left Panel: User Message + Persona State -->
-                    <div class="space-y-4">
-                        <div>
-                            <h4 class="text-sm font-semibold text-emerald-400 mb-2">User Message</h4>
-                            <div id="user-message" class="bg-slate-800 border border-slate-700 rounded p-4 text-sm leading-relaxed"></div>
-                        </div>
-                        <div>
-                            <h4 class="text-sm font-semibold text-orange-400 mb-2">Persona Emotional State</h4>
-                            <div id="emotional-state" class="bg-slate-800 border border-slate-700 rounded p-4 space-y-2 text-sm">
-                                <div class="flex justify-between"><span>Trust</span><span id="es-trust">-</span></div>
-                                <div class="flex justify-between"><span>Engagement</span><span id="es-engagement">-</span></div>
-                                <div class="flex justify-between"><span>Frustration</span><span id="es-frustration">-</span></div>
-                                <div class="flex justify-between"><span>Connection</span><span id="es-connection">-</span></div>
-                                <div class="flex justify-between"><span>Felt Heard</span><span id="es-feltHeard">-</span></div>
-                            </div>
-                        </div>
+                <!-- User Message Column (20%) -->
+                <div class="w-1/5 border-r border-slate-700 flex flex-col bg-slate-900">
+                    <div class="flex-1 overflow-y-auto p-4 border-b border-slate-700">
+                        <div class="text-xs font-semibold text-emerald-400 mb-2">User Message</div>
+                        <div id="user-message" class="text-sm leading-relaxed whitespace-pre-wrap"></div>
                     </div>
-
-                    <!-- Right Panel: AI Response + Evaluation -->
-                    <div class="space-y-4">
-                        <div>
-                            <h4 class="text-sm font-semibold text-blue-400 mb-2">AI Response</h4>
-                            <div id="ai-response" class="bg-slate-800 border border-slate-700 rounded p-4 text-sm leading-relaxed"></div>
-                        </div>
-                        <div>
-                            <h4 class="text-sm font-semibold text-purple-400 mb-2">AI Evaluation</h4>
-                            <div id="evaluation" class="bg-slate-800 border border-slate-700 rounded p-4 space-y-2 text-sm">
-                                <div><span class="text-slate-400">Fit Score:</span> <span id="eval-fitScore" class="font-semibold">-</span></div>
-                                <div><span class="text-slate-400">Speech Act:</span> <span id="eval-speechAct" class="font-semibold">-</span></div>
-                                <div><span class="text-slate-400">Dialogue Act:</span> <span id="eval-dialogueAct" class="font-semibold">-</span></div>
-                                <div id="rubric-scores" class="mt-2 pt-2 border-t border-slate-700"></div>
-                            </div>
-                        </div>
+                    <div class="h-40 overflow-y-auto p-4">
+                        <div class="text-xs font-semibold text-orange-400 mb-2">Emotional State</div>
+                        <div id="emotional-state-scores" class="space-y-1 text-xs"></div>
                     </div>
                 </div>
+
+                <!-- AI Message Column (20%) -->
+                <div class="w-1/5 flex flex-col bg-slate-900">
+                    <div class="flex-1 overflow-y-auto p-4 border-b border-slate-700">
+                        <div class="text-xs font-semibold text-blue-400 mb-2">AI Response</div>
+                        <div id="ai-response" class="text-sm leading-relaxed whitespace-pre-wrap"></div>
+                    </div>
+                    <div class="h-40 overflow-y-auto p-4">
+                        <div class="text-xs font-semibold text-purple-400 mb-2">Evaluation</div>
+                        <div id="rubric-scores" class="space-y-1 text-xs"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation Footer -->
+            <div class="border-t border-slate-700 bg-slate-900 p-3 flex justify-between items-center">
+                <button onclick="previousTurn()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded text-sm font-semibold">← Prev</button>
+                <span id="turn-indicator" class="text-sm font-semibold">Turn 1 of 1</span>
+                <button onclick="nextTurn()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded text-sm font-semibold">Next →</button>
             </div>
         </div>
     </div>
 
     <script>
-        let currentConversations = [];
+        let allConversations = [];
+        let filteredConversations = [];
         let currentDetail = null;
         let currentTurnIndex = 0;
         let vibeChart = null;
 
-        // Initialize on load
-        document.addEventListener('DOMContentLoaded', () => {
-            loadConversations();
-            document.getElementById('search').addEventListener('input', debounce(loadConversations, 500));
-            document.getElementById('source-filter').addEventListener('change', loadConversations);
-        });
+        // Color helper for delta scoring
+        function getDeltaColor(percentChange) {
+            if (percentChange === 0) return 'text-slate-400'; // gray for no change
 
-        async function loadConversations() {
-            const search = document.getElementById('search').value;
-            const source = document.getElementById('source-filter').value;
-
-            try {
-                const response = await fetch(`/api/dashboard?search=${encodeURIComponent(search)}&source=${source}`);
-                const data = await response.json();
-                currentConversations = data.conversations;
-                renderConversationList();
-            } catch (error) {
-                console.error('Error loading conversations:', error);
-                document.getElementById('conversation-list').innerHTML =
-                    `<div class="bg-red-900/20 border border-red-700 rounded px-6 py-4 text-red-400">Error loading conversations: ${error.message}</div>`;
+            const absChange = Math.abs(percentChange);
+            if (percentChange > 0) {
+                // Green gradient: light to bright
+                if (absChange >= 30) return 'text-green-300';
+                if (absChange >= 15) return 'text-green-400';
+                return 'text-green-500';
+            } else {
+                // Red gradient: light to bright
+                if (absChange >= 30) return 'text-red-300';
+                if (absChange >= 15) return 'text-red-400';
+                return 'text-red-500';
             }
         }
 
+        // Calculate percent change
+        function calcPercentChange(oldVal, newVal) {
+            if (oldVal === 0 && newVal === 0) return 0;
+            if (oldVal === 0) return newVal > 0 ? 100 : -100;
+            return Math.round(((newVal - oldVal) / oldVal) * 100);
+        }
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadAllConversations();
+            document.getElementById('search').addEventListener('input', debounce(applyFilters, 300));
+            document.getElementById('source-filter').addEventListener('change', applyFilters);
+            document.addEventListener('keydown', handleArrowKeys);
+        });
+
+        // Load all conversations once
+        async function loadAllConversations() {
+            try {
+                const response = await fetch('/api/dashboard?search=&source=all');
+                const data = await response.json();
+                allConversations = data.conversations;
+                applyFilters();
+            } catch (error) {
+                console.error('Error loading conversations:', error);
+                document.getElementById('conversation-list').innerHTML =
+                    '<div class="text-red-400 text-sm">Error loading conversations</div>';
+            }
+        }
+
+        // Apply client-side filters
+        function applyFilters() {
+            const search = document.getElementById('search').value.toLowerCase();
+            const source = document.getElementById('source-filter').value;
+
+            filteredConversations = allConversations.filter(conv => {
+                const matchesSearch = !search ||
+                    conv.sessionId.toLowerCase().includes(search) ||
+                    (conv.cohort && conv.cohort.toLowerCase().includes(search));
+                const matchesSource = source === 'all' || conv.source === source;
+                return matchesSearch && matchesSource;
+            });
+
+            renderConversationList();
+        }
+
+        // Render conversation list
         function renderConversationList() {
             const container = document.getElementById('conversation-list');
 
-            if (currentConversations.length === 0) {
-                container.innerHTML = `<div class="bg-slate-900 border border-slate-700 rounded px-6 py-12 text-center text-slate-400">
-                    No conversations found
-                </div>`;
+            if (filteredConversations.length === 0) {
+                container.innerHTML = '<div class="text-slate-400 text-sm text-center py-4">No conversations found</div>';
                 return;
             }
 
-            container.innerHTML = currentConversations.map((conv, idx) => `
-                <div onclick="openConversation('${conv.sessionId}')" class="bg-slate-900 border border-slate-700 rounded-lg p-4 hover:border-blue-500 cursor-pointer transition">
-                    <div class="flex justify-between items-start mb-2">
-                        <div class="flex-1">
-                            <h3 class="font-semibold text-lg truncate">${conv.sessionId.substring(0, 50)}</h3>
-                            <p class="text-sm text-slate-400">${conv.cohort} • ${conv.turnCount} turns • ${conv.source}</p>
-                        </div>
-                        <div class="text-right">
-                            <div class="text-2xl font-bold text-blue-400">${conv.finalFitScore || '-'}</div>
-                            <div class="text-xs text-slate-500">AI Fit Score</div>
-                        </div>
-                    </div>
-                    <div class="flex gap-4 text-xs text-slate-500">
-                        <span>Started: ${new Date(conv.startedAt).toLocaleDateString()}</span>
-                        <span>Duration: ${formatDuration(conv.startedAt, conv.endedAt)}</span>
+            container.innerHTML = filteredConversations.map((conv) => `
+                <div onclick="openConversation('${conv.sessionId}')" class="bg-slate-800 border border-slate-700 rounded p-3 hover:border-blue-500 cursor-pointer transition">
+                    <div class="text-xs font-mono text-slate-300 truncate">${conv.sessionId.substring(0, 40)}</div>
+                    <div class="text-xs text-slate-500 mt-1">${conv.cohort} • ${conv.turnCount}t • ${conv.source}</div>
+                    <div class="text-right mt-2">
+                        <span class="text-lg font-bold text-blue-400">${conv.finalFitScore || '-'}</span>
+                        <div class="text-xs text-slate-600">fitScore</div>
                     </div>
                 </div>
             `).join('');
         }
 
+        // Open conversation detail
         async function openConversation(sessionId) {
             try {
                 const response = await fetch(`/api/conversation?sessionId=${encodeURIComponent(sessionId)}`);
@@ -185,19 +186,29 @@
                 currentDetail = data;
                 currentTurnIndex = 0;
 
-                document.getElementById('detail-session-id').textContent = sessionId.substring(0, 50);
-                document.getElementById('detail-metadata').textContent =
-                    `${data.metadata.turnCount} turns • ${data.metadata.source}`;
+                document.getElementById('list-panel').classList.add('hidden');
+                document.getElementById('detail-panel').classList.remove('hidden');
 
                 renderGraph();
                 showTurn(0);
-                document.getElementById('conversation-detail').classList.remove('hidden');
             } catch (error) {
                 console.error('Error loading conversation:', error);
                 alert(`Error loading conversation: ${error.message}`);
             }
         }
 
+        // Close detail and show list
+        function closeDetail() {
+            document.getElementById('list-panel').classList.remove('hidden');
+            document.getElementById('detail-panel').classList.add('hidden');
+            if (vibeChart) {
+                vibeChart.destroy();
+                vibeChart = null;
+            }
+            currentDetail = null;
+        }
+
+        // Render graph with vertical highlight for current turn
         function renderGraph() {
             const ctx = document.getElementById('vibe-chart').getContext('2d');
 
@@ -206,7 +217,7 @@
             }
 
             const turns = currentDetail.turns;
-            const labels = turns.map(t => `Turn ${t.turnNumber}`);
+            const labels = turns.map(t => `${t.turnNumber}`);
             const fitScores = turns.map(t => t.fitScore || 0);
             const vibeScores = turns.map(t => (t.personaVibe || 0.5) * 100);
 
@@ -216,101 +227,181 @@
                     labels,
                     datasets: [
                         {
-                            label: 'AI Fit Score',
+                            label: 'AI Fit',
                             data: fitScores,
                             borderColor: 'rgb(59, 130, 246)',
-                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            backgroundColor: 'rgba(59, 130, 246, 0.05)',
                             borderWidth: 2,
-                            tension: 0.4,
-                            fill: true
+                            tension: 0.3,
+                            fill: false,
+                            pointRadius: 3,
+                            pointBackgroundColor: 'rgb(59, 130, 246)',
+                            pointBorderColor: 'rgb(15, 23, 42)',
+                            pointBorderWidth: 2
                         },
                         {
-                            label: 'Persona Vibe (0-100)',
+                            label: 'Persona Vibe',
                             data: vibeScores,
                             borderColor: 'rgb(251, 146, 60)',
-                            backgroundColor: 'rgba(251, 146, 60, 0.1)',
+                            backgroundColor: 'rgba(251, 146, 60, 0.05)',
                             borderWidth: 2,
-                            tension: 0.4,
-                            fill: true
+                            tension: 0.3,
+                            fill: false,
+                            pointRadius: 3,
+                            pointBackgroundColor: 'rgb(251, 146, 60)',
+                            pointBorderColor: 'rgb(15, 23, 42)',
+                            pointBorderWidth: 2
                         }
                     ]
                 },
                 options: {
                     responsive: true,
+                    maintainAspectRatio: false,
                     interaction: { mode: 'index', intersect: false },
                     plugins: {
-                        legend: { labels: { color: 'rgb(148, 163, 184)' } },
-                        tooltip: { backgroundColor: 'rgba(15, 23, 42, 0.9)', titleColor: 'white', bodyColor: 'rgb(226, 232, 240)' }
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                            titleColor: 'white',
+                            bodyColor: 'rgb(226, 232, 240)',
+                            padding: 8,
+                            titleFont: { size: 11 },
+                            bodyFont: { size: 10 }
+                        }
                     },
                     scales: {
                         y: {
                             beginAtZero: true,
                             max: 100,
-                            ticks: { color: 'rgb(148, 163, 184)' },
-                            grid: { color: 'rgba(71, 85, 105, 0.3)' }
+                            ticks: { color: 'rgb(100, 116, 139)', font: { size: 10 } },
+                            grid: { color: 'rgba(71, 85, 105, 0.2)' }
                         },
                         x: {
-                            ticks: { color: 'rgb(148, 163, 184)' },
-                            grid: { color: 'rgba(71, 85, 105, 0.3)' }
+                            ticks: { color: 'rgb(100, 116, 139)', font: { size: 10 } },
+                            grid: { color: 'rgba(71, 85, 105, 0.2)' }
                         }
                     },
                     onClick: (event, activeElements) => {
-                        if (activeElements.length > 0) {
-                            showTurn(activeElements[0].index);
+                        // Get the index from the x-axis
+                        const canvasPosition = Chart.helpers.getRelativePosition(event.native, vibeChart);
+                        const dataX = vibeChart.scales.x.getValueForPixel(canvasPosition.x);
+                        const turnIdx = Math.round(dataX);
+                        if (turnIdx >= 0 && turnIdx < turns.length) {
+                            showTurn(turnIdx);
                         }
                     }
                 }
             });
+
+            highlightCurrentTurnOnGraph();
         }
 
+        // Highlight current turn with vertical band
+        function highlightCurrentTurnOnGraph() {
+            if (!vibeChart) return;
+
+            const turnNumber = currentDetail.turns[currentTurnIndex].turnNumber;
+            const xAxis = vibeChart.scales.x;
+            const yAxis = vibeChart.scales.y;
+
+            const xPixel = xAxis.getPixelForValue(turnNumber - 1);
+            const yStart = yAxis.getPixelForValue(100);
+            const yEnd = yAxis.getPixelForValue(0);
+
+            const ctx = vibeChart.ctx;
+            ctx.globalAlpha = 0.15;
+            ctx.fillStyle = 'rgb(59, 130, 246)'; // blue highlight
+            ctx.fillRect(xPixel - 15, yStart, 30, yEnd - yStart);
+            ctx.globalAlpha = 1.0;
+        }
+
+        // Show turn details
         function showTurn(index) {
             currentTurnIndex = Math.max(0, Math.min(index, currentDetail.turns.length - 1));
             const turn = currentDetail.turns[currentTurnIndex];
+            const prevTurn = currentTurnIndex > 0 ? currentDetail.turns[currentTurnIndex - 1] : null;
 
             // Update navigator
             document.getElementById('turn-indicator').textContent =
                 `Turn ${turn.turnNumber} of ${currentDetail.metadata.turnCount}`;
 
-            // Update content
+            // Show messages
             document.getElementById('user-message').textContent = turn.userMessage;
             document.getElementById('ai-response').textContent = turn.aiResponse;
 
-            // Emotional state
+            // Show emotional state with deltas
             const es = turn.emotionalState || {};
-            document.getElementById('es-trust').textContent = (es.trust || '-').toFixed(2);
-            document.getElementById('es-engagement').textContent = (es.engagement || '-').toFixed(2);
-            document.getElementById('es-frustration').textContent = (es.frustration || '-').toFixed(2);
-            document.getElementById('es-connection').textContent = (es.connection || '-').toFixed(2);
-            document.getElementById('es-feltHeard').textContent = (es.feltHeard || '-').toFixed(2);
+            const emotionalStateScores = document.getElementById('emotional-state-scores');
+            emotionalStateScores.innerHTML = [
+                { label: 'Trust', key: 'trust' },
+                { label: 'Engagement', key: 'engagement' },
+                { label: 'Frustration', key: 'frustration' },
+                { label: 'Connection', key: 'connection' },
+                { label: 'Felt Heard', key: 'feltHeard' }
+            ].map(item => {
+                const value = (es[item.key] || 0).toFixed(2);
+                let deltaHTML = '';
+                if (prevTurn && prevTurn.emotionalState) {
+                    const oldValue = prevTurn.emotionalState[item.key] || 0;
+                    const newValue = es[item.key] || 0;
+                    const delta = calcPercentChange(oldValue, newValue);
+                    const deltaColor = getDeltaColor(delta);
+                    deltaHTML = `<span class="${deltaColor} font-semibold">${delta > 0 ? '+' : ''}${delta}%</span>`;
+                }
+                return `
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-400">${item.label}</span>
+                        <div>
+                            <span class="text-slate-300">${value}</span>
+                            ${deltaHTML}
+                        </div>
+                    </div>
+                `;
+            }).join('');
 
-            // Evaluation
-            document.getElementById('eval-fitScore').textContent = turn.fitScore || '-';
-            document.getElementById('eval-speechAct').textContent = turn.speechAct || '-';
-            document.getElementById('eval-dialogueAct').textContent = turn.dialogueAct || '-';
-
-            // Rubric scores
+            // Show rubric scores with deltas
             const rubricDiv = document.getElementById('rubric-scores');
-            if (turn.rubricScores) {
-                rubricDiv.innerHTML = '<div class="font-semibold text-xs mb-2">Rubric Scores:</div>' +
-                    Object.entries(turn.rubricScores).map(([k, v]) =>
-                        `<div class="flex justify-between text-xs"><span>${k}:</span><span>${v}</span></div>`
-                    ).join('');
+            const rubrics = turn.rubricScores || {};
+            const prevRubrics = prevTurn?.rubricScores || {};
+
+            rubricDiv.innerHTML = Object.entries(rubrics).map(([key, value]) => {
+                const prevValue = prevRubrics[key] || 0;
+                const delta = value - prevValue;
+                const deltaPercent = calcPercentChange(prevValue, value);
+                const deltaColor = getDeltaColor(deltaPercent);
+
+                return `
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-400 truncate">${key}</span>
+                        <div>
+                            <span class="text-slate-300">${value}</span>
+                            <span class="${deltaColor} text-xs font-semibold">${delta > 0 ? '+' : ''}${delta}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Re-highlight graph after re-rendering
+            if (vibeChart) {
+                vibeChart.update();
+                highlightCurrentTurnOnGraph();
             }
         }
 
         function previousTurn() {
-            showTurn(currentTurnIndex - 1);
+            if (currentDetail) showTurn(currentTurnIndex - 1);
         }
 
         function nextTurn() {
-            showTurn(currentTurnIndex + 1);
+            if (currentDetail) showTurn(currentTurnIndex + 1);
         }
 
-        function closeDetail() {
-            document.getElementById('conversation-detail').classList.add('hidden');
-            if (vibeChart) {
-                vibeChart.destroy();
-                vibeChart = null;
+        function handleArrowKeys(e) {
+            if (!currentDetail) return;
+            if (e.key === 'ArrowLeft') {
+                previousTurn();
+            } else if (e.key === 'ArrowRight') {
+                nextTurn();
             }
         }
 
@@ -320,14 +411,6 @@
                 clearTimeout(timeout);
                 timeout = setTimeout(() => func(...args), ms);
             };
-        }
-
-        function formatDuration(start, end) {
-            const diff = new Date(end) - new Date(start);
-            const minutes = Math.floor(diff / 60000);
-            if (minutes < 60) return `${minutes}m`;
-            const hours = Math.floor(minutes / 60);
-            return `${hours}h ${minutes % 60}m`;
         }
     </script>
 </body>

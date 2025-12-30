@@ -189,11 +189,16 @@ async function runPersona(personaId, runNumber) {
     await new Promise(r => setTimeout(r, DELAY_BETWEEN_TURNS));
 
     try {
-      // Call chat API
+      // Call chat API with current emotional state
       const response = await fetchWithRetry(`${API_URL}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages, sessionId, source: 'synthetic' })
+        body: JSON.stringify({
+          messages,
+          sessionId,
+          source: 'synthetic',
+          emotionalState: state  // Send current persona emotional state
+        })
       });
 
       if (!response.ok) {
@@ -240,11 +245,16 @@ async function runPersona(personaId, runNumber) {
             const exitMsg = await generateExitMessage(persona, state, exitResult.reason, messages);
             if (exitMsg) {
               messages.push({ role: 'user', content: exitMsg });
-              // Send exit message to API to store the final exchange
+              // Send exit message to API with final emotional state
               await fetchWithRetry(`${API_URL}/api/chat`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ messages, sessionId, source: 'synthetic' })
+                body: JSON.stringify({
+                  messages,
+                  sessionId,
+                  source: 'synthetic',
+                  emotionalState: state  // Send final persona emotional state
+                })
               });
               console.log(`    → Exit message: "${exitMsg.substring(0, 60)}..."`);
             }

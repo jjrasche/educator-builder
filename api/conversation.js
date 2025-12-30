@@ -1,5 +1,6 @@
 // Conversation Detail API - Get full conversation with all turns
 import { getConversationDetail } from '../lib/db.js';
+import { calculateFitScore } from '../lib/fit-score.js';
 
 // Helper function to calculate persona vibe from emotional state
 function calculatePersonaVibe(emotionalState) {
@@ -10,10 +11,8 @@ function calculatePersonaVibe(emotionalState) {
     engagement: 0.20,
     frustration: 0.20,  // inverted
     connection: 0.15,
-    feltHeard: 0.10,
-    novelty: 0.05,
-    goalProgress: 0.03,
-    questionsAnswered: 0.02
+    novelty: 0.10,
+    goalProgress: 0.10
   };
 
   return (
@@ -21,10 +20,8 @@ function calculatePersonaVibe(emotionalState) {
     (emotionalState.engagement || 0.5) * weights.engagement +
     (1 - (emotionalState.frustration || 0.5)) * weights.frustration +
     (emotionalState.connection || 0.5) * weights.connection +
-    (emotionalState.feltHeard || 0.5) * weights.feltHeard +
     (emotionalState.novelty || 0.5) * weights.novelty +
-    (emotionalState.goalProgress || 0.5) * weights.goalProgress +
-    (emotionalState.questionsAnswered || 0.5) * weights.questionsAnswered
+    (emotionalState.goalProgress || 0.5) * weights.goalProgress
   );
 }
 
@@ -46,6 +43,26 @@ export default async function handler(req, res) {
       return res.status(404).json({ error: 'Conversation not found' });
     }
 
+    // Calculate fit scores with turn history for smoothness
+    const turnsWithScores = turns.map((t, index) => {
+      const rubricFactors = t.evaluation?.rubricFactors || {};
+      const historyUpToTurn = turns.slice(0, index);
+      const fitScore = calculateFitScore(rubricFactors, historyUpToTurn);
+
+      return {
+        turnNumber: t.turn_number,
+        userMessage: t.user_message,
+        aiResponse: t.ai_response,
+        fitScore,
+        speechAct: t.evaluation?.speechAct,
+        dialogueAct: t.evaluation?.dialogueAct,
+        rubricFactors: t.evaluation?.rubricFactors,
+        emotionalState: t.emotional_state,
+        personaVibe: calculatePersonaVibe(t.emotional_state),
+        createdAt: t.created_at
+      };
+    });
+
     res.json({
       sessionId,
       metadata: {
@@ -54,18 +71,7 @@ export default async function handler(req, res) {
         endedAt: turns[turns.length - 1].created_at,
         source: turns[0].source
       },
-      turns: turns.map(t => ({
-        turnNumber: t.turn_number,
-        userMessage: t.user_message,
-        aiResponse: t.ai_response,
-        fitScore: t.evaluation?.fitScore ? parseInt(t.evaluation.fitScore) : null,
-        speechAct: t.evaluation?.speechAct,
-        dialogueAct: t.evaluation?.dialogueAct,
-        rubricScores: t.evaluation?.rubricScores,
-        emotionalState: t.emotional_state,
-        personaVibe: calculatePersonaVibe(t.emotional_state),
-        createdAt: t.created_at
-      }))
+      turns: turnsWithScores
     });
   } catch (error) {
     console.error('Conversation detail error:', error);

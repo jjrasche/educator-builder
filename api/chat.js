@@ -112,13 +112,8 @@ export default async function handler(req, res) {
       cohort: session.cohort,  // A/B test variant
       speechAct: evaluation.speechAct,
       dialogueAct: evaluation.dialogueAct,
-      criteria: evaluation.criteria,
-      rubricScores: evaluation.rubricScores,
-      stance: evaluation.stance,
-      fitScore: evaluation.fitScore,
-      rationale: evaluation.rationale,
-      allFloorsPass: evaluation.allFloorsPass,
-      canUnlockEmail: evaluation.fitScore !== null && evaluation.fitScore >= 60 && evaluation.allFloorsPass
+      rubricFactors: evaluation.rubricFactors,
+      rationale: evaluation.rationale
     };
     // Include vibe if present (voice mode)
     if (evaluation.vibe) {
@@ -370,7 +365,7 @@ Be conversational. Keep responses 2-3 sentences unless deep exploration is happe
 
 ===== CONTINUOUS EVALUATION INSTRUCTION =====
 
-After your conversational response, provide structured evaluation data.
+After your conversational response, evaluate the applicant on key dimensions.
 
 RESPOND WITH ONLY THIS JSON STRUCTURE (no markdown, no extra text):
 
@@ -378,22 +373,15 @@ RESPOND WITH ONLY THIS JSON STRUCTURE (no markdown, no extra text):
   "response": "Your conversational response (2-3 sentences)",
   "speechAct": "One of: assertive|directive|expressive|commissive|declarative",
   "dialogueAct": "One of: open_with_question|probe_deeper|ask_for_concrete|validate_genuine|redirect_from_surface|reflect_understanding|affirm_commitment",
-  "criteria": ["array", "of", "1-3", "rubric", "criteria", "this", "addresses"],
-  "rubricScores": {
-    "depth-of-questioning": 1-10,
-    "self-awareness": 1-10,
-    "systems-thinking": 1-10,
-    "experimentation-evidence": 1-10,
-    "authenticity": 1-10,
-    "reciprocal-curiosity": 1-10,
-    "family-integration": 1-10
+  "rubricFactors": {
+    "depth-of-questioning": true or false,
+    "self-awareness": true or false,
+    "systems-thinking": true or false,
+    "experimentation-evidence": true or false,
+    "authenticity": true or false,
+    "reciprocal-curiosity": true or false,
+    "family-integration": true or false
   },
-  "stance": {
-    "orientation": 1-4,
-    "agency": 1-4,
-    "certainty": 1-4
-  },
-  "fitScore": 0-100,
   "rationale": "Brief 1-2 sentence explanation"${hasVoice ? `,
   "vibe": {
     "emoji": "One emoji from the palette above",
@@ -402,11 +390,21 @@ RESPOND WITH ONLY THIS JSON STRUCTURE (no markdown, no extra text):
 }
 
 KEY DEFINITIONS:
-- Speech acts (Searle): assertive (stating facts), directive (requesting action), expressive (emotional), commissive (making promise), declarative (changing state)
-- Dialogue acts: open_with_question (starting), probe_deeper (exploring further), ask_for_concrete (requesting examples), validate_genuine (confirming authenticity), redirect_from_surface (moving past abstractions), reflect_understanding (mirroring), affirm_commitment (supporting decision)
-- Rubric scores: Score the applicant on each criterion (1-10). How well do they demonstrate depth-of-questioning, self-awareness, systems thinking, etc.?
-- Fit score: 0-100 overall quality of this turn
-- Rationale: Why did you score this way?`;
+
+RUBRIC FACTORS (Answer true/false for each):
+- depth-of-questioning: Did they ask about HOW TO LIVE (values, freedom, community) vs. only surface logistics?
+- self-awareness: Can they articulate what matters to them and what they're looking for?
+- systems-thinking: Do they understand that personal and community are linked?
+- experimentation-evidence: Have they actually built, tried, or questioned things (not just talked)?
+- authenticity: Do they communicate genuinely without jargon or performance?
+- reciprocal-curiosity: Are they curious about the organizer's thinking, not just logistics?
+- family-integration: Are they comfortable (or peacefully tolerant) with kids being present?
+
+SPEECH ACTS: assertive (stating facts), directive (requesting action), expressive (emotional), commissive (making promise), declarative (changing state)
+
+DIALOGUE ACTS: open_with_question (starting), probe_deeper (exploring), ask_for_concrete (requesting examples), validate_genuine (confirming authenticity), redirect_from_surface (moving to deeper), reflect_understanding (mirroring), affirm_commitment (supporting decision)
+
+RATIONALE: Briefly explain your true/false rubric judgments`;
 }
 
 function parseEvaluationResponse(responseText, rubric) {
@@ -419,8 +417,8 @@ function parseEvaluationResponse(responseText, rubric) {
 
     const parsed = JSON.parse(jsonMatch[0]);
 
-    // Build rubricScores object with defaults
-    const rubricScores = parsed.rubricScores || {
+    // Build rubricFactors object with defaults (binary true/false)
+    const rubricFactors = parsed.rubricFactors || {
       'depth-of-questioning': null,
       'self-awareness': null,
       'systems-thinking': null,
@@ -430,47 +428,23 @@ function parseEvaluationResponse(responseText, rubric) {
       'family-integration': null
     };
 
-    // Calculate allFloorsPass: check if all criteria meet their floor
-    let allFloorsPass = true;
-    if (rubric && rubric.criteria) {
-      for (const criterion of rubric.criteria) {
-        const score = rubricScores[criterion.id];
-        if (score === null || score === undefined || score < criterion.floor) {
-          allFloorsPass = false;
-          break;
-        }
-      }
-    }
-
-    // Extract stance with defaults
-    const stance = parsed.stance || {
-      orientation: null,
-      agency: null,
-      certainty: null
-    };
-
     // Validate required fields and provide defaults
     return {
       response: parsed.response || responseText,
       speechAct: parsed.speechAct || 'directive',
       dialogueAct: parsed.dialogueAct || 'probe_deeper',
-      criteria: Array.isArray(parsed.criteria) ? parsed.criteria : [],
-      rubricScores,
-      stance,
-      fitScore: typeof parsed.fitScore === 'number' ? parsed.fitScore : null,
+      rubricFactors,
       rationale: parsed.rationale || '',
-      allFloorsPass,
       vibe: parsed.vibe || null  // { emoji, observation } if voice mode
     };
   } catch (error) {
     console.warn('[EVAL] Failed to parse response, using fallback:', error.message);
-    // Return safe defaults with empty scores
+    // Return safe defaults with binary factors
     return {
       response: responseText,
       speechAct: 'directive',
       dialogueAct: 'probe_deeper',
-      criteria: [],
-      rubricScores: {
+      rubricFactors: {
         'depth-of-questioning': null,
         'self-awareness': null,
         'systems-thinking': null,
@@ -479,14 +453,7 @@ function parseEvaluationResponse(responseText, rubric) {
         'reciprocal-curiosity': null,
         'family-integration': null
       },
-      stance: {
-        orientation: null,
-        agency: null,
-        certainty: null
-      },
-      fitScore: null,
       rationale: 'Fallback evaluation',
-      allFloorsPass: false,
       vibe: null
     };
   }
@@ -504,7 +471,9 @@ async function storeConversation(req, sessionId, email, messages, aiMessage, eva
       response: aiMessage,
       speechAct: evaluation.speechAct,
       dialogueAct: evaluation.dialogueAct,
-      fitScore: evaluation.fitScore,
+      rubricFactors: evaluation.rubricFactors,
+      rationale: evaluation.rationale,
+      vibe: evaluation.vibe,
       cohort,
       voiceSignals,
       emotionalState
@@ -524,11 +493,7 @@ async function storeConversation(req, sessionId, email, messages, aiMessage, eva
       response: aiMessage,
       speechAct: evaluation.speechAct,
       dialogueAct: evaluation.dialogueAct,
-      criteria: evaluation.criteria,
-      rubricScores: evaluation.rubricScores,
-      stance: evaluation.stance,
-      fitScore: evaluation.fitScore,
-      allFloorsPass: evaluation.allFloorsPass,
+      rubricFactors: evaluation.rubricFactors,
       rationale: evaluation.rationale,
       vibe: evaluation.vibe,  // LLM-interpreted vibe (voice mode only)
       voiceSignals  // Raw voice signals from Whisper
@@ -536,7 +501,7 @@ async function storeConversation(req, sessionId, email, messages, aiMessage, eva
 
     // Store to Postgres with cohort metadata, source, and emotional state
     const result = await storeTurn(sessionId, email, turnData, cohort, source, emotionalState);
-    console.log(`[DB] Stored turn ${result.turnNumber} for session ${sessionId} (cohort: ${cohort}, source: ${source}), fitScore: ${evaluation.fitScore}`);
+    console.log(`[DB] Stored turn ${result.turnNumber} for session ${sessionId} (cohort: ${cohort}, source: ${source})`);
   } catch (error) {
     // Log but don't break chat - storage failure shouldn't stop conversation
     console.error('[DB] Storage failed:', error.message);

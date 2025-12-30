@@ -154,16 +154,14 @@
 
     "emotionalDefaults": {
       "type": "object",
-      "description": "Initial values for the 8 emotional factors (0-1 scale)",
+      "description": "Initial values for the 6 emotional factors (0-1 scale)",
       "properties": {
-        "questionsAnswered": { "type": "number", "minimum": 0, "maximum": 1 },
-        "feltHeard": { "type": "number", "minimum": 0, "maximum": 1 },
-        "trust": { "type": "number", "minimum": 0, "maximum": 1 },
-        "engagement": { "type": "number", "minimum": 0, "maximum": 1 },
-        "frustration": { "type": "number", "minimum": 0, "maximum": 1 },
-        "connection": { "type": "number", "minimum": 0, "maximum": 1 },
-        "goalProgress": { "type": "number", "minimum": 0, "maximum": 1 },
-        "novelty": { "type": "number", "minimum": 0, "maximum": 1 }
+        "trust": { "type": "number", "minimum": 0, "maximum": 1, "description": "Do they feel authentic?" },
+        "engagement": { "type": "number", "minimum": 0, "maximum": 1, "description": "Am I interested in continuing?" },
+        "frustration": { "type": "number", "minimum": 0, "maximum": 1, "description": "Am I being blocked/dismissed? (negative factor)" },
+        "connection": { "type": "number", "minimum": 0, "maximum": 1, "description": "Do we understand each other? (merged from feltHeard)" },
+        "goalProgress": { "type": "number", "minimum": 0, "maximum": 1, "description": "Are my questions being answered? (merged from questionsAnswered)" },
+        "novelty": { "type": "number", "minimum": 0, "maximum": 1, "description": "Am I learning something new?" }
       }
     },
 

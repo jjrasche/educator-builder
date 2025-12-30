@@ -1,5 +1,6 @@
 // Cross-device resume - looks up session by email
 import { getSessionByEmail, getConversation } from '../lib/db.js';
+import { calculateFitScore } from '../lib/fit-score.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -51,6 +52,15 @@ export default async function handler(req, res) {
     const lastTurn = conversation.turns[conversation.turns.length - 1];
     const evaluation = lastTurn.evaluation || {};
 
+    // Calculate fit score from rubric factors
+    const rubricFactors = evaluation.rubricFactors || {};
+    const historyUpToLast = conversation.turns.slice(0, -1);
+    const fitScore = calculateFitScore(rubricFactors, historyUpToLast);
+
+    // Check if all rubric factors passed (binary true/false)
+    const allRubricFactors = Object.values(rubricFactors);
+    const allFloorsPass = allRubricFactors.length > 0 && allRubricFactors.every(f => f === true);
+
     console.log(`[RESUME] Email lookup: ${email}, session ${session.sessionId}, ${conversation.turnCount} turns`);
 
     res.status(200).json({
@@ -61,9 +71,9 @@ export default async function handler(req, res) {
       chatHistory,
       exchanges: conversation.turnCount,
       lastMetadata: {
-        fitScore: evaluation.fitScore || null,
-        allFloorsPass: evaluation.allFloorsPass || false,
-        canUnlockEmail: (evaluation.fitScore >= 60 && evaluation.allFloorsPass) || false
+        fitScore,
+        allFloorsPass,
+        canUnlockEmail: (fitScore >= 60 && allFloorsPass) || false
       }
     });
 

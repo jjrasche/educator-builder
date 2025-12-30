@@ -17,8 +17,6 @@
 // ========== CONSTANTS ==========
 
 export const FACTORS = [
-  'questionsAnswered',
-  'feltHeard',
   'trust',
   'engagement',
   'frustration',
@@ -28,8 +26,6 @@ export const FACTORS = [
 ];
 
 export const POSITIVE_FACTORS = [
-  'questionsAnswered',
-  'feltHeard',
   'trust',
   'engagement',
   'connection',
@@ -61,8 +57,7 @@ export const REQUIRED_REACTION_KEYS = [
   'theyDeflected',
   'theyRepeated',
   'thisWasNewInformation',
-  '!thisWasNewInformation',
-  '!iWantToContinue'
+  '!thisWasNewInformation'
 ];
 
 // ========== STRICT VALIDATION ==========
@@ -249,9 +244,7 @@ export function initEmotionalState(persona) {
   const defaults = persona.emotionalDefaults;
 
   return {
-    // The 8 factors - all required, no fallbacks
-    questionsAnswered: defaults.questionsAnswered,
-    feltHeard: defaults.feltHeard,
+    // The 6 factors - all required, no fallbacks
     trust: defaults.trust,
     engagement: defaults.engagement,
     frustration: defaults.frustration,

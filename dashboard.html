@@ -71,8 +71,16 @@
                 <div class="w-1/5 flex flex-col bg-slate-900">
                     <!-- Rubric Scores (top half) - caused by user message -->
                     <div class="flex-1 overflow-y-auto p-4 border-b border-slate-700">
-                        <div class="text-xs font-semibold text-purple-400 mb-2">Rubric Scores</div>
-                        <div id="rubric-scores" class="space-y-1 text-xs"></div>
+                        <div class="text-xs font-semibold text-purple-400 mb-2">
+                            <div>AI Response</div>
+                            <button onclick="openSpeechActModal()" class="text-xs text-blue-400 hover:text-blue-300 mt-1 block">
+                                <span id="speech-act-display">Speech Act: —</span>
+                            </button>
+                            <button onclick="openDialogueActModal()" class="text-xs text-blue-400 hover:text-blue-300 mt-1 block">
+                                <span id="dialogue-act-display">Dialogue Act: —</span>
+                            </button>
+                        </div>
+                        <div id="rubric-scores" class="space-y-1 text-xs mt-2"></div>
                     </div>
                     <!-- Emotional State (bottom half) - caused by AI response -->
                     <div class="flex-1 overflow-y-auto p-4">
@@ -91,12 +99,72 @@
         </div>
     </div>
 
+    <!-- Modal: Speech Act Selection -->
+    <div id="speech-act-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+        <div class="bg-slate-800 rounded-lg p-6 max-w-sm border border-slate-700">
+            <h2 class="text-lg font-bold mb-4 text-white">Select Speech Act</h2>
+            <div id="speech-act-options" class="space-y-2 mb-4"></div>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeSpeechActModal()" class="px-3 py-1 bg-slate-700 hover:bg-slate-600 rounded text-sm">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Dialogue Act Selection -->
+    <div id="dialogue-act-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+        <div class="bg-slate-800 rounded-lg p-6 max-w-sm border border-slate-700">
+            <h2 class="text-lg font-bold mb-4 text-white">Select Dialogue Act</h2>
+            <div id="dialogue-act-options" class="space-y-2 mb-4"></div>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeDialogueActModal()" class="px-3 py-1 bg-slate-700 hover:bg-slate-600 rounded text-sm">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Observation Note -->
+    <div id="observation-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+        <div class="bg-slate-800 rounded-lg p-6 max-w-sm border border-slate-700">
+            <h2 class="text-lg font-bold mb-4 text-white">Add Observation Note</h2>
+            <textarea
+                id="observation-text"
+                class="w-full bg-slate-700 border border-slate-600 rounded p-2 text-white placeholder-slate-400 text-sm h-24 mb-4 focus:outline-none focus:border-blue-500"
+                placeholder="Enter observation note..."
+            ></textarea>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeObservationModal()" class="px-3 py-1 bg-slate-700 hover:bg-slate-600 rounded text-sm">Cancel</button>
+                <button onclick="saveObservation()" class="px-3 py-1 bg-blue-600 hover:bg-blue-500 rounded text-sm font-semibold">Save</button>
+            </div>
+        </div>
+    </div>
+
     <script>
+        // Constants from lib/factors.js
+        const SPEECH_ACTS = [
+            'assertive',
+            'directive',
+            'expressive',
+            'commissive',
+            'declarative'
+        ];
+
+        const DIALOGUE_ACTS = [
+            'open_with_question',
+            'probe_deeper',
+            'ask_for_concrete',
+            'validate_genuine',
+            'redirect_from_surface',
+            'reflect_understanding',
+            'affirm_commitment'
+        ];
+
         let allConversations = [];
         let filteredConversations = [];
         let currentDetail = null;
         let currentTurnIndex = 0;
         let vibeChart = null;
+        let currentSpeechAct = null;
+        let currentDialogueAct = null;
+        let currentObservationTarget = null;
 
         // Get exit reason badge color
         function getExitReasonColor(reason) {
@@ -410,7 +478,13 @@
             document.getElementById('user-message').textContent = turn.userMessage;
             document.getElementById('ai-response').textContent = turn.aiResponse;
 
-            // Show emotional state with deltas
+            // Show speech act and dialogue act
+            document.getElementById('speech-act-display').textContent =
+                `Speech Act: ${turn.speechAct ? turn.speechAct.replace(/_/g, ' ') : '—'}`;
+            document.getElementById('dialogue-act-display').textContent =
+                `Dialogue Act: ${turn.dialogueAct ? turn.dialogueAct.replace(/_/g, ' ') : '—'}`;
+
+            // Show emotional state with deltas (6 factors: trust, engagement, frustration, connection, goalProgress, novelty)
             const es = turn.emotionalState || {};
             const emotionalStateScores = document.getElementById('emotional-state-scores');
             emotionalStateScores.innerHTML = [
@@ -418,7 +492,8 @@
                 { label: 'Engagement', key: 'engagement' },
                 { label: 'Frustration', key: 'frustration' },
                 { label: 'Connection', key: 'connection' },
-                { label: 'Felt Heard', key: 'feltHeard' }
+                { label: 'Goal Progress', key: 'goalProgress' },
+                { label: 'Novelty', key: 'novelty' }
             ].map(item => {
                 const value = (es[item.key] || 0).toFixed(2);
                 let deltaHTML = '';
@@ -440,24 +515,29 @@
                 `;
             }).join('');
 
-            // Show rubric scores with deltas
+            // Show rubric factors (binary true/false)
             const rubricDiv = document.getElementById('rubric-scores');
-            const rubrics = turn.rubricScores || {};
-            const prevRubrics = prevTurn?.rubricScores || {};
+            const rubrics = turn.rubricFactors || {};
+
+            const factorLabels = {
+                'depth-of-questioning': 'Depth',
+                'self-awareness': 'Self-Aware',
+                'systems-thinking': 'Systems',
+                'experimentation-evidence': 'Evidence',
+                'authenticity': 'Authentic',
+                'family-integration': 'Family',
+                'reciprocal-curiosity': 'Reciprocal'
+            };
 
             rubricDiv.innerHTML = Object.entries(rubrics).map(([key, value]) => {
-                const prevValue = prevRubrics[key] || 0;
-                const delta = value - prevValue;
-                const deltaPercent = calcPercentChange(prevValue, value);
-                const deltaColor = getDeltaColor(deltaPercent);
+                const label = factorLabels[key] || key;
+                const statusColor = value === true ? 'text-green-400' : (value === false ? 'text-red-400' : 'text-slate-400');
+                const statusText = value === true ? '✓' : (value === false ? '✗' : '○');
 
                 return `
                     <div class="flex justify-between items-center">
-                        <span class="text-slate-400 truncate">${key}</span>
-                        <div>
-                            <span class="text-slate-300">${value}</span>
-                            <span class="${deltaColor} text-xs font-semibold">${delta > 0 ? '+' : ''}${delta}</span>
-                        </div>
+                        <span class="text-slate-400 truncate text-xs">${label}</span>
+                        <span class="${statusColor} font-semibold">${statusText}</span>
                     </div>
                 `;
             }).join('');
@@ -485,6 +565,176 @@
                 } else if (e.key === 'ArrowRight') {
                     nextTurn();
                 }
+            }
+        }
+
+        // Modal functions
+        function openSpeechActModal() {
+            if (!currentDetail) return;
+            const turn = currentDetail.turns[currentTurnIndex];
+            currentSpeechAct = turn.speechAct || null;
+
+            const options = document.getElementById('speech-act-options');
+            options.innerHTML = SPEECH_ACTS.map(act => {
+                const selected = turn.speechAct === act;
+                return `
+                    <button
+                        onclick="selectSpeechAct('${act}')"
+                        class="w-full text-left px-3 py-2 rounded text-sm ${selected ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}"
+                    >
+                        ${act.replace(/_/g, ' ')}
+                    </button>
+                `;
+            }).join('');
+
+            document.getElementById('speech-act-modal').classList.remove('hidden');
+        }
+
+        function closeSpeechActModal() {
+            document.getElementById('speech-act-modal').classList.add('hidden');
+        }
+
+        function selectSpeechAct(act) {
+            if (currentDetail) {
+                const turn = currentDetail.turns[currentTurnIndex];
+                const originalAct = turn.speechAct;
+                turn.speechAct = act;
+                closeSpeechActModal();
+
+                // Save to database
+                if (originalAct !== act) {
+                    saveValidationToAPI(
+                        currentDetail.sessionId,
+                        turn.turnNumber,
+                        'speech_act',
+                        null,
+                        originalAct || 'unknown',
+                        act,
+                        null
+                    );
+                }
+
+                showTurn(currentTurnIndex); // Refresh display
+            }
+        }
+
+        function openDialogueActModal() {
+            if (!currentDetail) return;
+            const turn = currentDetail.turns[currentTurnIndex];
+            currentDialogueAct = turn.dialogueAct || null;
+
+            const options = document.getElementById('dialogue-act-options');
+            options.innerHTML = DIALOGUE_ACTS.map(act => {
+                const selected = turn.dialogueAct === act;
+                return `
+                    <button
+                        onclick="selectDialogueAct('${act}')"
+                        class="w-full text-left px-3 py-2 rounded text-sm ${selected ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}"
+                    >
+                        ${act.replace(/_/g, ' ')}
+                    </button>
+                `;
+            }).join('');
+
+            document.getElementById('dialogue-act-modal').classList.remove('hidden');
+        }
+
+        function closeDialogueActModal() {
+            document.getElementById('dialogue-act-modal').classList.add('hidden');
+        }
+
+        function selectDialogueAct(act) {
+            if (currentDetail) {
+                const turn = currentDetail.turns[currentTurnIndex];
+                const originalAct = turn.dialogueAct;
+                turn.dialogueAct = act;
+                closeDialogueActModal();
+
+                // Save to database
+                if (originalAct !== act) {
+                    saveValidationToAPI(
+                        currentDetail.sessionId,
+                        turn.turnNumber,
+                        'dialogue_act',
+                        null,
+                        originalAct || 'unknown',
+                        act,
+                        null
+                    );
+                }
+
+                showTurn(currentTurnIndex); // Refresh display
+            }
+        }
+
+        function openObservationModal(target) {
+            currentObservationTarget = target;
+            document.getElementById('observation-text').value = '';
+            document.getElementById('observation-modal').classList.remove('hidden');
+        }
+
+        function closeObservationModal() {
+            document.getElementById('observation-modal').classList.add('hidden');
+            currentObservationTarget = null;
+        }
+
+        function saveObservation() {
+            if (!currentDetail) return;
+            const text = document.getElementById('observation-text').value.trim();
+            if (!text) {
+                closeObservationModal();
+                return;
+            }
+
+            const turn = currentDetail.turns[currentTurnIndex];
+            if (!turn.observations) {
+                turn.observations = [];
+            }
+            turn.observations.push({
+                target: currentObservationTarget,
+                text,
+                timestamp: new Date().toISOString()
+            });
+
+            // Save to database
+            saveValidationToAPI(
+                currentDetail.sessionId,
+                turn.turnNumber,
+                'observation',
+                currentObservationTarget,
+                null,
+                text,
+                null
+            );
+
+            closeObservationModal();
+            showTurn(currentTurnIndex); // Refresh display
+        }
+
+        // Helper: Save validation to API
+        async function saveValidationToAPI(sessionId, turnNumber, validationType, fieldName, originalValue, correctedValue, notes) {
+            try {
+                const response = await fetch('/api/validate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        sessionId,
+                        turnNumber,
+                        validationType,
+                        fieldName,
+                        originalValue,
+                        correctedValue,
+                        notes
+                    })
+                });
+
+                if (!response.ok) {
+                    console.error('Validation save failed:', await response.json());
+                } else {
+                    console.log(`Validation saved: ${validationType} for turn ${turnNumber}`);
+                }
+            } catch (error) {
+                console.error('Validation API error:', error);
             }
         }
 

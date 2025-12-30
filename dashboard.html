@@ -7,9 +7,9 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
-<body class="bg-slate-950 text-white">
+<body class="bg-slate-950 text-white flex flex-col h-screen">
     <!-- Header + Search/Filter Section -->
-    <div class="bg-slate-900 border-b border-slate-700">
+    <div class="bg-slate-900 border-b border-slate-700 flex-shrink-0">
         <div class="max-w-7xl mx-auto px-6 py-4">
             <h1 class="text-3xl font-bold mb-1">Persona Conversations</h1>
             <p class="text-slate-400 text-sm mb-4">Analyze conversation flows with AI vibe and persona emotional state</p>
@@ -36,16 +36,16 @@
     </div>
 
     <!-- Main Container -->
-    <div class="flex h-screen overflow-hidden" style="margin-top: -100vh;">
+    <div class="flex flex-1 overflow-hidden">
         <!-- Conversation List (side panel) -->
-        <div id="list-panel" class="w-96 bg-slate-900 border-r border-slate-700 overflow-y-auto">
+        <div id="list-panel" class="w-96 bg-slate-900 border-r border-slate-700 overflow-y-auto flex-shrink-0">
             <div id="conversation-list" class="space-y-2 p-4">
                 <div class="text-center text-slate-400 py-8">Loading conversations...</div>
             </div>
         </div>
 
         <!-- Detail View (3-column layout: graph + user + AI) -->
-        <div id="detail-panel" class="hidden flex-1 flex flex-col bg-slate-950">
+        <div id="detail-panel" class="hidden flex-1 flex flex-col bg-slate-950 overflow-hidden">
             <!-- 3-Column Layout -->
             <div class="flex-1 flex overflow-hidden">
                 <!-- Graph Column (60%) -->

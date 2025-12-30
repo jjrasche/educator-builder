@@ -46,34 +46,38 @@
 
         <!-- Detail View (3-column layout: graph + user + AI) -->
         <div id="detail-view" class="hidden w-full flex flex-col bg-slate-950 overflow-hidden">
-            <!-- 3-Column Layout -->
+            <!-- 3-Column Layout: Graph (60%) | Messages (20%) | Scores (20%) -->
             <div class="flex-1 flex overflow-hidden">
                 <!-- Graph Column (60%) -->
                 <div class="w-3/5 border-r border-slate-700 p-4 flex flex-col">
                     <canvas id="vibe-chart"></canvas>
                 </div>
 
-                <!-- User Message Column (20%) -->
+                <!-- Messages Column (20%) - split top/bottom -->
                 <div class="w-1/5 border-r border-slate-700 flex flex-col bg-slate-900">
+                    <!-- User Message (top half) -->
                     <div class="flex-1 overflow-y-auto p-4 border-b border-slate-700">
                         <div class="text-xs font-semibold text-emerald-400 mb-2">User Message</div>
                         <div id="user-message" class="text-sm leading-relaxed whitespace-pre-wrap"></div>
                     </div>
-                    <div class="h-40 overflow-y-auto p-4">
-                        <div class="text-xs font-semibold text-orange-400 mb-2">Emotional State</div>
-                        <div id="emotional-state-scores" class="space-y-1 text-xs"></div>
-                    </div>
-                </div>
-
-                <!-- AI Message Column (20%) -->
-                <div class="w-1/5 flex flex-col bg-slate-900">
-                    <div class="flex-1 overflow-y-auto p-4 border-b border-slate-700">
+                    <!-- AI Response (bottom half) -->
+                    <div class="flex-1 overflow-y-auto p-4">
                         <div class="text-xs font-semibold text-blue-400 mb-2">AI Response</div>
                         <div id="ai-response" class="text-sm leading-relaxed whitespace-pre-wrap"></div>
                     </div>
-                    <div class="h-40 overflow-y-auto p-4">
-                        <div class="text-xs font-semibold text-purple-400 mb-2">Evaluation</div>
+                </div>
+
+                <!-- Scores Column (20%) - split top/bottom -->
+                <div class="w-1/5 flex flex-col bg-slate-900">
+                    <!-- Rubric Scores (top half) - caused by user message -->
+                    <div class="flex-1 overflow-y-auto p-4 border-b border-slate-700">
+                        <div class="text-xs font-semibold text-purple-400 mb-2">Rubric Scores</div>
                         <div id="rubric-scores" class="space-y-1 text-xs"></div>
+                    </div>
+                    <!-- Emotional State (bottom half) - caused by AI response -->
+                    <div class="flex-1 overflow-y-auto p-4">
+                        <div class="text-xs font-semibold text-orange-400 mb-2">Emotional State</div>
+                        <div id="emotional-state-scores" class="space-y-1 text-xs"></div>
                     </div>
                 </div>
             </div>

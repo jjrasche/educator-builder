@@ -2,13 +2,15 @@
 import { getConversationsList, getConversationDetail } from '../lib/db.js';
 
 // Calculate variance (average absolute change between values)
-function calculateVariance(values) {
+function calculateVariance(values, isPercentage = false) {
   if (!values || values.length < 2) return 0;
   let changes = [];
   for (let i = 1; i < values.length; i++) {
     changes.push(Math.abs(values[i] - values[i-1]));
   }
-  return Math.round((changes.reduce((a, b) => a + b, 0) / changes.length) * 100);
+  const avg = changes.reduce((a, b) => a + b, 0) / changes.length;
+  // Only multiply by 100 if values are 0-1 (percentages), not for 0-100 scales
+  return Math.round(isPercentage ? avg * 100 : avg);
 }
 
 // Get exit reason from final emotional state
@@ -68,8 +70,8 @@ export default async function handler(req, res) {
             finalFitScore: parseInt(c.final_fit_score) || null,
             source: c.source,
             exitReason: getExitReason(turns),
-            emotionalStateVariance: calculateVariance(emotionalStates),
-            fitScoreVariance: calculateVariance(fitScores)
+            emotionalStateVariance: calculateVariance(emotionalStates, true),
+            fitScoreVariance: calculateVariance(fitScores, false)
           };
         } catch (err) {
           console.warn(`Failed to enrich conversation ${c.session_id}:`, err.message);

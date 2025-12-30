@@ -299,6 +299,26 @@
             const fitScores = turns.map(t => t.fitScore || 0);
             const vibeScores = turns.map(t => (t.personaVibe || 0.5) * 100);
 
+            // Plugin to draw vertical highlight band
+            const highlightPlugin = {
+                id: 'turnHighlight',
+                afterDatasetsDraw(chart) {
+                    const xAxis = chart.scales.x;
+                    const yAxis = chart.scales.y;
+                    const ctx = chart.ctx;
+
+                    const turnNumber = currentDetail.turns[currentTurnIndex].turnNumber;
+                    const xPixel = xAxis.getPixelForValue(turnNumber - 1);
+                    const yStart = yAxis.getPixelForValue(100);
+                    const yEnd = yAxis.getPixelForValue(0);
+
+                    ctx.globalAlpha = 0.25;
+                    ctx.fillStyle = 'rgb(59, 130, 246)';
+                    ctx.fillRect(xPixel - 25, yStart, 50, yEnd - yStart);
+                    ctx.globalAlpha = 1.0;
+                }
+            };
+
             vibeChart = new Chart(ctx, {
                 type: 'line',
                 data: {
@@ -367,29 +387,9 @@
                             showTurn(turnIdx);
                         }
                     }
-                }
+                },
+                plugins: [highlightPlugin]
             });
-
-            highlightCurrentTurnOnGraph();
-        }
-
-        // Highlight current turn with larger vertical band
-        function highlightCurrentTurnOnGraph() {
-            if (!vibeChart) return;
-
-            const turnNumber = currentDetail.turns[currentTurnIndex].turnNumber;
-            const xAxis = vibeChart.scales.x;
-            const yAxis = vibeChart.scales.y;
-
-            const xPixel = xAxis.getPixelForValue(turnNumber - 1);
-            const yStart = yAxis.getPixelForValue(100);
-            const yEnd = yAxis.getPixelForValue(0);
-
-            const ctx = vibeChart.ctx;
-            ctx.globalAlpha = 0.25;
-            ctx.fillStyle = 'rgb(59, 130, 246)'; // blue highlight
-            ctx.fillRect(xPixel - 25, yStart, 50, yEnd - yStart); // larger band
-            ctx.globalAlpha = 1.0;
         }
 
         // Show turn details
@@ -458,10 +458,9 @@
                 `;
             }).join('');
 
-            // Re-highlight graph
+            // Update graph to show highlight for new turn
             if (vibeChart) {
                 vibeChart.update();
-                highlightCurrentTurnOnGraph();
             }
         }
 
